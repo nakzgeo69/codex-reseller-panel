@@ -34,7 +34,7 @@ function normalizeHwid(h) {
     return String(h).trim().toLowerCase();
 }
 
-// ✅ STABLE FALLBACK HWID (Hindi na magbabago kada refresh)
+// ✅ STABLE FALLBACK HWID
 function resolveHwid(req, resellerKey) {
     let deviceHwid = req.query.hwid || (req.body && req.body.hwid);
     const n = normalizeHwid(deviceHwid);
