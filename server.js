@@ -1,12 +1,12 @@
 const express = require('express');
 const path = require('path');
 const fs = require('fs'); 
+const crypto = require('crypto');
 const app = express();
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Tiyakin na tama ang URL ng Main Panel mo
 const MAIN_PANEL_URL = process.env.MAIN_PANEL_URL || "https://codex-license-api.onrender.com";
 const ADMIN_PASS = process.env.ADMIN_PASS || "CodexSquad101"; 
 
@@ -29,6 +29,22 @@ async function fetchWithRetry(url, options, retries = 3, delay = 3000) {
     }
 }
 
+function normalizeHwid(h) {
+    if (!h) return "";
+    return String(h).trim().toLowerCase();
+}
+
+// ✅ STABLE FALLBACK HWID (Hindi na magbabago kada refresh)
+function resolveHwid(req, resellerKey) {
+    let deviceHwid = req.query.hwid || (req.body && req.body.hwid);
+    const n = normalizeHwid(deviceHwid);
+    if (!deviceHwid || n === "" || n === "undefined" || n === "null") {
+        const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || "unknown";
+        deviceHwid = "WEB-" + crypto.createHash('sha256').update(`${ip}:${resellerKey || ""}`).digest('hex').substring(0, 16);
+    }
+    return deviceHwid;
+}
+
 // 1. VERIFY ENDPOINT
 app.post('/verify', async (req, res) => {
     const { key, hwid } = req.body;
@@ -41,7 +57,6 @@ app.post('/verify', async (req, res) => {
             body: JSON.stringify({ key: key, hwid: hwid })
         });
         const data = await response.json();
-        
         if (response.ok) return res.json(data);
         else return res.status(response.status).json(data);
     } catch (err) {
@@ -52,11 +67,8 @@ app.post('/verify', async (req, res) => {
 // 2. LIST KEYS
 app.get('/list', async (req, res) => {
     const resellerKey = req.query.password;
-    let deviceHwid = req.query.hwid;
-    
-    if (!deviceHwid || deviceHwid === "undefined" || deviceHwid === "null" || deviceHwid.trim() === "") {
-        deviceHwid = "WEB-FALLBACK-" + Math.random().toString(36).substring(2, 10);
-    }
+    const deviceHwid = resolveHwid(req, resellerKey);
+
     if (!resellerKey) return res.status(401).json({ status: "error", message: "Missing Key" });
 
     try {
@@ -81,7 +93,8 @@ app.get('/list', async (req, res) => {
 
 // 3. GENERATE KEY
 app.get('/generate', async (req, res) => {
-    const { password, duration, unit, hwid } = req.query;
+    const { password, duration, unit } = req.query;
+    const hwid = resolveHwid(req, password);
     try {
         const verifyRes = await fetchWithRetry(`${MAIN_PANEL_URL}/verify-reseller`, {
             method: 'POST',
@@ -103,7 +116,8 @@ app.get('/generate', async (req, res) => {
 
 // 4. TOGGLE PAUSE
 app.get('/toggle-pause', async (req, res) => {
-    const { password, key, hwid } = req.query;
+    const { password, key } = req.query;
+    const hwid = resolveHwid(req, password);
     try {
         const verifyRes = await fetchWithRetry(`${MAIN_PANEL_URL}/verify-reseller`, {
             method: 'POST',
@@ -121,7 +135,8 @@ app.get('/toggle-pause', async (req, res) => {
 
 // 5. DELETE KEY
 app.get('/delete', async (req, res) => {
-    const { password, key, hwid } = req.query;
+    const { password, key } = req.query;
+    const hwid = resolveHwid(req, password);
     try {
         const verifyRes = await fetchWithRetry(`${MAIN_PANEL_URL}/verify-reseller`, {
             method: 'POST',
