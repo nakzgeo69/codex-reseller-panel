@@ -34,7 +34,7 @@ function normalizeHwid(h) {
     return String(h).trim().toLowerCase();
 }
 
-// ✅ STABLE FALLBACK HWID
+// ✅ STABLE FALLBACK HWID (Para may ipasa lang sa Main Panel)
 function resolveHwid(req, resellerKey) {
     let deviceHwid = req.query.hwid || (req.body && req.body.hwid);
     const n = normalizeHwid(deviceHwid);
