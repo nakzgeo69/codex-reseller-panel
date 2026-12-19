@@ -10,7 +10,7 @@ app.use(express.json({ limit: '10kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ✅ Bagong Main Panel URL
-const MAIN_PANEL_URL = process.env.MAIN_PANEL_URL || "https://codex-license-api-zior.onrender.com";
+const MAIN_PANEL_URL = process.env.MAIN_PANEL_URL || "https://codex-license-api-iac8.onrender.com";
 const ADMIN_PASS = process.env.ADMIN_PASS || "CodexSquad101";
 
 async function fetchWithRetry(url, options = {}, retries = 3, delay = 3000, timeoutMs = 15000) {
