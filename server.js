@@ -5,11 +5,9 @@ const crypto = require('crypto');
 const app = express();
 
 app.set('trust proxy', 1);
-
 app.use(express.json({ limit: '10kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-// ✅ Bagong Main Panel URL
 const MAIN_PANEL_URL = process.env.MAIN_PANEL_URL || "https://codex-license-api-iac8.onrender.com";
 const ADMIN_PASS = process.env.ADMIN_PASS || "CodexSquad101";
 
@@ -65,7 +63,7 @@ async function verifyReseller(resellerKey, hwid) {
     return { ok: true, data };
 }
 
-// 1. VERIFY (para sa Lua script)
+// 1. VERIFY (pass-through — kasama ang role, session_token, script_hash, features)
 app.post('/verify', async (req, res) => {
     const { key, hwid } = req.body;
     if (!key || !hwid) return res.status(400).json({ status: "error", message: "Missing Data" });
@@ -83,7 +81,7 @@ app.post('/verify', async (req, res) => {
     }
 });
 
-// 2. LIST (para sa reseller panel web)
+// 2. LIST
 app.get('/list', async (req, res) => {
     const resellerKey = req.query.password;
     const deviceHwid = resolveHwid(req, resellerKey);
@@ -91,14 +89,10 @@ app.get('/list', async (req, res) => {
 
     try {
         const verify = await verifyReseller(resellerKey, deviceHwid);
-        if (!verify.ok) {
-            return res.status(verify.status || 403).json({ status: "error", message: verify.message });
-        }
+        if (!verify.ok) return res.status(verify.status || 403).json({ status: "error", message: verify.message });
 
         const response = await fetchWithRetry(`${MAIN_PANEL_URL}/list-reseller?resellerKey=${encodeURIComponent(resellerKey)}`);
-        if (!response.ok) {
-            return res.status(response.status).json({ status: "error", message: "Failed to fetch keys" });
-        }
+        if (!response.ok) return res.status(response.status).json({ status: "error", message: "Failed to fetch keys" });
         const myKeys = await response.json();
         return res.json(myKeys);
     } catch (err) {
@@ -115,9 +109,7 @@ app.get('/generate', async (req, res) => {
 
     try {
         const verify = await verifyReseller(password, hwid);
-        if (!verify.ok) {
-            return res.status(verify.status || 403).json({ status: "error", message: verify.message });
-        }
+        if (!verify.ok) return res.status(verify.status || 403).json({ status: "error", message: verify.message });
 
         const response = await fetchWithRetry(`${MAIN_PANEL_URL}/api/reseller-generate`, {
             method: 'POST',
@@ -140,9 +132,7 @@ app.get('/toggle-pause', async (req, res) => {
 
     try {
         const verify = await verifyReseller(password, hwid);
-        if (!verify.ok) {
-            return res.status(verify.status || 403).json({ status: "error", message: verify.message });
-        }
+        if (!verify.ok) return res.status(verify.status || 403).json({ status: "error", message: verify.message });
 
         const response = await fetchWithRetry(`${MAIN_PANEL_URL}/toggle-pause?password=${encodeURIComponent(ADMIN_PASS)}&key=${encodeURIComponent(key)}`);
         const data = await response.json();
@@ -161,9 +151,7 @@ app.get('/delete', async (req, res) => {
 
     try {
         const verify = await verifyReseller(password, hwid);
-        if (!verify.ok) {
-            return res.status(verify.status || 403).json({ status: "error", message: verify.message });
-        }
+        if (!verify.ok) return res.status(verify.status || 403).json({ status: "error", message: verify.message });
 
         const response = await fetchWithRetry(`${MAIN_PANEL_URL}/delete?password=${encodeURIComponent(ADMIN_PASS)}&key=${encodeURIComponent(key)}`);
         const data = await response.json();
@@ -174,7 +162,7 @@ app.get('/delete', async (req, res) => {
     }
 });
 
-// 6. GET LATEST SCRIPT (base64)
+// 6. GET LATEST SCRIPT
 app.post('/get-latest-script', async (req, res) => {
     const { key, hwid } = req.body;
     if (!key || !hwid) return res.status(400).json({ status: "error", message: "Missing Data" });
@@ -194,7 +182,6 @@ app.post('/get-latest-script', async (req, res) => {
         if (!fs.existsSync(scriptPath)) {
             return res.status(500).json({ status: "error", message: "Script file not found on server." });
         }
-
         const scriptContent = fs.readFileSync(scriptPath, 'utf8');
         const base64Script = Buffer.from(scriptContent, 'utf8').toString('base64');
         return res.json({ status: "success", script: base64Script });
@@ -204,7 +191,6 @@ app.post('/get-latest-script', async (req, res) => {
     }
 });
 
-// 7. HEALTH
 app.get('/health', (req, res) => {
     res.json({ status: 'ok', timestamp: Date.now() });
 });
